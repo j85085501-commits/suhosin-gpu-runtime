@@ -46,12 +46,21 @@ RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git /workspace
  && rm -rf /tmp/req_*.txt /root/.cache/uv /root/.cache/pip
 
 # 3. Native Blackwell SM120 SageAttention 2.2 (compiled ONCE against exact PyTorch 2.13+cu130 -> 0s at runtime!)
-RUN git clone --depth 1 https://github.com/thu-ml/SageAttention.git /tmp/SageAttention \
+#    Installs CUDA 13.0 nvcc build tools temporarily and purges them in the SAME layer to keep final image lean!
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends python3.12-dev \
+ && curl -fsSL "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb" -o /tmp/cuda-keyring.deb \
+ && dpkg -i /tmp/cuda-keyring.deb && rm -f /tmp/cuda-keyring.deb \
+ && apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends cuda-minimal-build-13-0 cuda-libraries-dev-13-0 cuda-cccl-13-0 \
+ && git clone --depth 1 https://github.com/thu-ml/SageAttention.git /tmp/SageAttention \
  && cd /tmp/SageAttention \
- && TORCH_CUDA_ARCH_LIST="12.0" MAX_JOBS="${MAX_JOBS}" EXT_PARALLEL=2 \
+ && CUDA_HOME=/usr/local/cuda-13.0 PATH="/usr/local/cuda-13.0/bin:${PATH}" \
+      TORCH_CUDA_ARCH_LIST="12.0" MAX_JOBS="${MAX_JOBS}" EXT_PARALLEL=2 NVCC_APPEND_FLAGS="--threads 4" \
       python3 -m pip install --no-build-isolation --no-deps --no-cache-dir --break-system-packages . \
- && python3 -c "import torch, sageattention; print('SAGE22_SM120_OK:', torch.__version__, sageattention.__file__)" \
- && rm -rf /tmp/SageAttention /root/.cache/pip
+ && python3 -c "import torch; from sageattention import sageattn_qk_int8_pv_fp16_cuda; print('SAGE22_SM120_OK:', torch.__version__, sageattn_qk_int8_pv_fp16_cuda)" \
+ && cd /workspace && rm -rf /tmp/SageAttention /root/.cache/pip \
+ && apt-get purge -y -qq cuda-minimal-build-13-0 cuda-libraries-dev-13-0 cuda-cccl-13-0 \
+ && apt-get autoremove -y -qq && rm -rf /var/lib/apt/lists/*
 
 # 4. Isolated 48kHz AI Studio Audio Restore (Resemble Enhance + NumPy 2.x fix + 681MB weights pre-baked!)
 RUN mkdir -p /opt/suhosin/audio_restore_pkgs /opt/suhosin/models/resemble_enhance \
