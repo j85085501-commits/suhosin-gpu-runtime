@@ -57,8 +57,8 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends python3
  && CUDA_HOME=/usr/local/cuda-13.0 PATH="/usr/local/cuda-13.0/bin:${PATH}" \
       TORCH_CUDA_ARCH_LIST="12.0" MAX_JOBS="${MAX_JOBS}" EXT_PARALLEL=2 NVCC_APPEND_FLAGS="--threads 4" \
       python3 -m pip install --no-build-isolation --no-deps --no-cache-dir --break-system-packages . \
- && python3 -c "import torch; from sageattention import sageattn_qk_int8_pv_fp16_cuda; print('SAGE22_SM120_OK:', torch.__version__, sageattn_qk_int8_pv_fp16_cuda)" \
  && cd /workspace && rm -rf /tmp/SageAttention /root/.cache/pip \
+ && python3 -c "import torch; from sageattention import sageattn_qk_int8_pv_fp16_cuda; print('SAGE22_SM120_OK:', torch.__version__, sageattn_qk_int8_pv_fp16_cuda)" \
  && apt-get purge -y -qq cuda-minimal-build-13-0 cuda-libraries-dev-13-0 cuda-cccl-13-0 \
  && apt-get autoremove -y -qq && rm -rf /var/lib/apt/lists/*
 
@@ -94,11 +94,12 @@ RUN sed -i 's/\r$//' /opt/suhosin/entrypoint_suhosin.sh \
              /workspace/ComfyUI/models/vae \
              /workspace/ComfyUI/models/FlashVSR-v1.1 \
              /workspace/ComfyUI/input /workspace/ComfyUI/output /workspace/ComfyUI/temp \
- && python3 -c "import sys; sys.path.insert(0, '/opt/suhosin/audio_restore_pkgs'); \
-      import resemble_enhance, torch, sageattention; \
+ && python3 -c "import sys; sys.path.insert(0, '/workspace/ComfyUI/custom_nodes/ComfyUI-SuhosinAudioRestore'); \
+      import __init__ as aud_mod; import torch, sageattention; \
+      from resemble_enhance.enhancer.inference import enhance; \
       from pathlib import Path; \
       w = Path('/opt/suhosin/models/resemble_enhance/enhancer_stage2/ds/G/default/mp_rank_00_model_states.pt'); \
       assert w.is_file() and w.stat().st_size > 100_000_000, f'Missing weights: {w}'; \
-      print('BUILD_SELFTEST_OK: torch=', torch.__version__, 'resemble_weights_mb=', round(w.stat().st_size/1e6, 1))"
+      print('BUILD_SELFTEST_OK: torch=', torch.__version__, 'node=', aud_mod.SuhosinCloudAudioRestore.__name__, 'resemble_weights_mb=', round(w.stat().st_size/1e6, 1))"
 
 EXPOSE 8188 8189
